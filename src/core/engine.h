@@ -19,7 +19,7 @@ enum class Quantize : int { NOW = 0, BEAT = 1, BAR = 2, SECTION_END = 3 };
 class Engine {
 public:
 	static constexpr int SAMPLE_RATE = 44100;
-	static constexpr int MAX_LAYERS = 8;
+	static constexpr int MAX_LAYERS = 16;  // one per MIDI channel at most
 	static constexpr int MAX_STINGS = 16;
 	static constexpr int MAX_VOICES = 64;
 	static constexpr int BLOCK = Effects::MAX_FRAMES;  // frames per control step (ramps advance per block)
