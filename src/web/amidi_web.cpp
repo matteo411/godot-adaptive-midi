@@ -44,7 +44,9 @@ EMSCRIPTEN_KEEPALIVE Playback *amidi_song(const uint8_t *data, int size) {
 
 // `next`: the index of the section after it, -1 to loop itself.
 EMSCRIPTEN_KEEPALIVE void amidi_add_section(Playback *p, const char *name, double from, double to, int next) {
-	p->song->sections.push_back({ name, from, to, next });
+	auto &sections = p->song->sections;
+	if (sections.size() == 1 && sections[0].name == "all") sections.clear();  // the default replaced by the first real one, as MidiSong::set_section does
+	sections.push_back({ name, from, to, next });
 }
 
 EMSCRIPTEN_KEEPALIVE void amidi_add_layer(Playback *p, const char *name, int channels) {
