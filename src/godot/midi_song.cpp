@@ -12,6 +12,8 @@ void MidiSong::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_section", "name", "from_beat", "to_beat", "next"), &MidiSong::set_section, DEFVAL(""));
 	ClassDB::bind_method(D_METHOD("clear_sections"), &MidiSong::clear_sections);
 	ClassDB::bind_method(D_METHOD("set_layer", "name", "channels"), &MidiSong::set_layer);
+	ClassDB::bind_method(D_METHOD("set_delay", "beats", "feedback"), &MidiSong::set_delay);
+	ClassDB::bind_method(D_METHOD("set_pump", "beats", "release"), &MidiSong::set_pump);
 	ClassDB::bind_method(D_METHOD("get_bpm"), &MidiSong::get_bpm);
 	ClassDB::bind_method(D_METHOD("get_length_beats"), &MidiSong::get_length_beats);
 	ClassDB::bind_method(D_METHOD("get_beats_per_bar"), &MidiSong::get_beats_per_bar);
@@ -79,6 +81,18 @@ void MidiSong::set_layer(const String &name, const PackedInt32Array &channels) {
 	int i = s.find_layer(n);
 	if (i < 0) s.layers.push_back({ n, mask });
 	else s.layers[size_t(i)].channels = mask;
+}
+
+void MidiSong::set_delay(double beats, double feedback) {
+	amidi::Song &s = edit();
+	s.fx.delay_beats = beats > 0.0 ? beats : s.fx.delay_beats;
+	s.fx.delay_feedback = float(feedback < 0.0 ? 0.0 : feedback > 0.95 ? 0.95 : feedback);
+}
+
+void MidiSong::set_pump(double beats, double release) {
+	amidi::Song &s = edit();
+	s.fx.pump_beats = beats > 0.0 ? beats : s.fx.pump_beats;
+	s.fx.pump_release = release > 0.0 ? release : s.fx.pump_release;
 }
 
 PackedStringArray MidiSong::get_section_names() const {

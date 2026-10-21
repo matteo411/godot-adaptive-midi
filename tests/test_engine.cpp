@@ -189,3 +189,61 @@ TEST_CASE("a silent sting ducks the music once, even when replaced") {
 	auto d = render(e, 2.5);  // the sting's 2 s are over: the music is back
 	CHECK(rms_db(d, int(d.size()) - 8192, int(d.size())) == doctest::Approx(base).epsilon(0.02));
 }
+
+// --- effects ---
+
+namespace {
+
+std::shared_ptr<Song> song_with(const std::vector<Note> &notes, const std::vector<fixtures::Control> &controls,
+		double end_beat = -1.0) {
+	auto s = std::make_shared<Song>();
+	auto d = fixtures::smf(notes, 120.0, end_beat, 480, controls);
+	std::string err;
+	REQUIRE(s->load_smf(d.data(), d.size(), &err));
+	return s;
+}
+
+} // namespace
+
+TEST_CASE("the filter's cutoff darkens its channel only, and is chased into a section") {
+	// a 440 Hz sine on channel 0, the cutoff at about 110 Hz: two octaves of a 12 dB/octave slope
+	const std::vector<Note> notes = { { 0.0, 16.0, 0, 69, 110 } };
+	Engine open(bank(), song(notes, 120.0, 16.0));
+	open.start();
+	const double base = rms_db(render(open, 1.0), 8192, 40000);
+	auto s = song_with(notes, { { 0.0, 0, CC_CUTOFF, 21 } }, 16.0);
+	s->sections = { { "a", 0, 8, -1 }, { "b", 8, 16, -1 } };
+	Engine dark(bank(), s);
+	dark.start("b");  // the cutoff was set at beat 0, before b
+	CHECK(rms_db(render(dark, 1.0), 8192, 40000) - base < -18.0);
+	Engine other(bank(), song_with(notes, { { 0.0, 1, CC_CUTOFF, 21 } }, 16.0));  // channel 1's cutoff
+	other.start();
+	CHECK(rms_db(render(other, 1.0), 8192, 40000) == doctest::Approx(base).epsilon(0.001));
+}
+
+TEST_CASE("the delay echoes a note a dotted eighth later, left then right") {
+	auto s = song_with({ { 0.0, 0.25, 0, 69, 110 } }, { { 0.0, 0, CC_DELAY, 127 } }, 8.0);
+	Engine e(bank(), s);  // 0.75 beats at 120 BPM: 0.375 s
+	e.start();
+	std::vector<float> l, r, buf(1024);
+	for (int i = 0; i < int(1.5 * SR / 512); i++) {
+		e.render(buf.data(), 512);
+		for (int k = 0; k < 512; k++) { l.push_back(buf[size_t(k) * 2]); r.push_back(buf[size_t(k) * 2 + 1]); }
+	}
+	const int echo = int(0.375 * SR);
+	CHECK(rms_db(l, int(0.15 * SR), echo - 256) < -100.0);       // the note is over: quiet until the echo
+	CHECK(rms_db(l, echo + 512, echo + 4096) > -40.0);            // the first echo, on the left
+	CHECK(rms_db(r, echo + 512, echo + 4096) < -100.0);
+	CHECK(rms_db(r, 2 * echo + 512, 2 * echo + 4096) > -45.0);    // the second, on the right
+}
+
+TEST_CASE("the pump dips the level just after each beat and lets it back") {
+	auto s = song_with({ { 0.0, 16.0, 0, 69, 110 } }, { { 0.0, 0, CC_PUMP, 127 } }, 16.0);
+	Engine e(bank(), s);
+	e.start();
+	auto x = render(e, 2.0);
+	const int beat = SR / 2;
+	const double dip = rms_db(x, beat + 800, beat + 1600);         // 0.04-0.07 beats after beat 1
+	const double back = rms_db(x, beat + 17000, beat + 21000);     // 0.77-0.95 beats after
+	CHECK(back - dip > 9.0);
+}

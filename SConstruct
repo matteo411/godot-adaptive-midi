@@ -10,7 +10,7 @@ if "build_profile" not in ARGUMENTS:
 env = SConscript("godot-cpp/SConstruct")
 env.Append(CPPPATH=["src", "thirdparty"])
 
-core_sources = ["src/core/song.cpp", "src/core/bank.cpp", "src/core/engine.cpp"]
+core_sources = ["src/core/song.cpp", "src/core/bank.cpp", "src/core/fx.cpp", "src/core/engine.cpp"]
 
 if "tests" in COMMAND_LINE_TARGETS or "cli" in COMMAND_LINE_TARGETS:
     host = Environment(CXXFLAGS=["-std=c++17", "-O2", "-g", "-Wall"], CPPPATH=["src", "thirdparty", "tests"])

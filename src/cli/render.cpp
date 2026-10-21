@@ -7,6 +7,8 @@
 //     --layer NAME:CH,CH,...        a layer of MIDI channels (0-15)
 //     --sting FILE.mid              a sting song (index in order of the options)
 //     --start NAME                  the section to start in
+//     --delay BEATS:FEEDBACK        the delay's echo time and feedback
+//     --pump BEATS:RELEASE          the pump's period and release, in beats
 //     --at S:COMMAND                at S seconds, one of:
 //          layer:NAME:DB:SECONDS    tempo:SCALE:SECONDS
 //          section:NAME:now|beat|bar|end
@@ -81,6 +83,15 @@ int main(int argc, char **argv) {
 		if (opt == "--length") length = std::atof(val.c_str());
 		else if (opt == "--start") start = val;
 		else if (opt == "--sting") stings.push_back(load_song(val));
+		else if (opt == "--delay") {
+			auto p = split(val, ':');
+			song->fx.delay_beats = std::atof(p.at(0).c_str());
+			song->fx.delay_feedback = float(std::atof(p.at(1).c_str()));
+		} else if (opt == "--pump") {
+			auto p = split(val, ':');
+			song->fx.pump_beats = std::atof(p.at(0).c_str());
+			song->fx.pump_release = std::atof(p.at(1).c_str());
+		}
 		else if (opt == "--layer") {
 			auto p = split(val, ':');
 			Layer l{ p[0], 0 };

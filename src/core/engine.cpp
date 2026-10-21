@@ -49,6 +49,7 @@ Engine::Engine(std::shared_ptr<Bank> bank, std::shared_ptr<const Song> song,
 	music_.song = song_.get();
 	music_.synth = make_synth(bank_->master());
 	sting_.synth = make_synth(bank_->master());
+	effects_ = std::make_unique<Effects>(SAMPLE_RATE, song_->fx, song_->bpm);
 	std::memset(channel_layer_, 0xFF, sizeof(channel_layer_));
 	for (size_t l = 0; l < song_->layers.size() && l < MAX_LAYERS; l++)
 		for (int ch = 0; ch < 16; ch++)
@@ -152,6 +153,7 @@ void Engine::chase(Track &t, double beat) {
 	std::memset(t.volume, 100, sizeof(t.volume));
 	std::memset(t.expression, 127, sizeof(t.expression));
 	for (int ch = 0; ch < 16; ch++) {
+		t.fx[ch] = ChannelFx();
 		tsf_channel_set_pitchwheel(t.synth, ch, 8192);
 		if (ch != 9) tsf_channel_set_presetnumber(t.synth, ch, 0, 0);
 	}
@@ -173,6 +175,7 @@ void Engine::send(Track &t, const Event &e) {
 			break;
 		}
 		case CONTROL:
+			if (t.fx[ch].set(e.a, e.b)) break;
 			if (e.a == 7) t.volume[ch] = e.b;
 			else if (e.a == 11) t.expression[ch] = e.b;
 			else tsf_channel_midi_control(t.synth, ch, e.a, e.b);
@@ -196,7 +199,7 @@ void Engine::update_channel_gains(Track &t, const float *layer_db, float duck_db
 	}
 }
 
-bool Engine::advance(Track &t, float *out, int frames, double bpf, bool loops) {
+bool Engine::advance(Track &t, float *out, int frames, double bpf, bool loops, Effects *fx, int offset, uint16_t *mask) {
 	const Song &song = *t.song;
 	int done = 0;
 	for (int guard = 0; done < frames && guard < 4096; guard++) {
@@ -211,7 +214,8 @@ bool Engine::advance(Track &t, float *out, int frames, double bpf, bool loops) {
 		int step = target <= t.beat + EPS ? 0 : int(std::ceil((target - t.beat) / bpf - EPS));
 		step = std::min(step, frames - done);
 		if (step > 0) {
-			tsf_render_float(t.synth, out + done * 2, step, 1);
+			if (fx) *mask |= render_channels(t.synth, fx->inputs() + (offset + done) * 2, Effects::STRIDE, step);
+			else tsf_render_float(t.synth, out + done * 2, step, 1);
 			const double adv = step * bpf;
 			t.beat += adv;
 			if (t.pending >= 0) t.beats_to_pending -= adv;
@@ -263,7 +267,11 @@ void Engine::render(float *out, int frames) {
 		const double music_bpf = song_->bpm * tempo_.value / 60.0 / SAMPLE_RATE;
 		if (started_ && music_.playing) {
 			update_channel_gains(music_, layer_db, duck_.value);
-			advance(music_, out + pos * 2, n, music_bpf, true);
+			effects_->clear();
+			uint16_t mask = 0;
+			const double beat = music_.beat;
+			advance(music_, out + pos * 2, n, music_bpf, true, effects_.get(), 0, &mask);
+			effects_->process(out + pos * 2, n, mask, music_.fx, beat, music_bpf);
 		}
 		if (sting_pending_ >= 0) {
 			sting_beats_to_start_ -= music_.playing ? n * music_bpf : 1e9;

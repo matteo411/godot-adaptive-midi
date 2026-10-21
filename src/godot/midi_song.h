@@ -21,6 +21,9 @@ public:
 	void set_section(const String &name, double from_beat, double to_beat, const String &next);
 	void clear_sections();
 	void set_layer(const String &name, const PackedInt32Array &channels);
+	// The effects' timing: the delay's echo (beats) and feedback; the pump's period and release (beats).
+	void set_delay(double beats, double feedback);
+	void set_pump(double beats, double release);
 	double get_bpm() const { return song_->bpm; }
 	double get_length_beats() const { return song_->length_beats; }
 	int get_beats_per_bar() const { return song_->beats_per_bar; }

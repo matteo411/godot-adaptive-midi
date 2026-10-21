@@ -34,6 +34,25 @@ music.set_tempo_scale(1.05, 4.0)                            # 5% faster over 4 s
 music.queue_section("fill", AdaptiveMusic.QUANTIZE_BAR)     # at the next bar line
 ```
 
+### Effects
+
+Each MIDI channel has an effects strip, set by controllers in the song (0-127), so sweeps
+and sends are written and looped with the notes:
+
+| CC | Effect |
+|---|---|
+| 74 | low-pass cutoff, 40 Hz to 18 kHz (127: open, the default) |
+| 71 | the filter's resonance (0: none) |
+| 95 | phaser depth |
+| 90 | pump: the level dips just after each pump beat and comes back, like a kick's sidechain |
+| 94 | send to a ping-pong delay timed in beats |
+| 93 | send to a stereo chorus |
+
+The song sets the timing: `song.set_delay(0.75, 0.35)` (a dotted-eighth echo, each echo at
+35% of the last) and `song.set_pump(1.0, 0.6)` (a dip every beat, back over 0.6 beats).
+The delay time follows the song's tempo, not the tempo scale. In `amidi-render`:
+`--delay 0.75:0.35 --pump 1:0.6`.
+
 ## Build
 
 ```bash

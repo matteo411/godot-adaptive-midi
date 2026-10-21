@@ -58,14 +58,18 @@ inline Bytes sine_sf2() {
 }
 
 struct Note { double beat, length; int channel, key, vel; };
+struct Control { double beat; int channel, cc, value; };
 
-inline Bytes smf(const std::vector<Note> &notes, double bpm = 120.0, double end_beat = -1.0, int tpq = 480) {
+inline Bytes smf(const std::vector<Note> &notes, double bpm = 120.0, double end_beat = -1.0, int tpq = 480,
+		const std::vector<Control> &controls = {}) {
 	struct Ev { long tick; int order; Bytes data; };
 	std::vector<Ev> evs;
 	for (auto &n : notes) {
 		evs.push_back({ long(std::lround(n.beat * tpq)), 1, { uint8_t(0x90 | n.channel), uint8_t(n.key), uint8_t(n.vel) } });
 		evs.push_back({ long(std::lround((n.beat + n.length) * tpq)), 0, { uint8_t(0x80 | n.channel), uint8_t(n.key), 0 } });
 	}
+	for (auto &c : controls)
+		evs.push_back({ long(std::lround(c.beat * tpq)), -1, { uint8_t(0xB0 | c.channel), uint8_t(c.cc), uint8_t(c.value) } });
 	if (end_beat > 0) evs.push_back({ long(std::lround(end_beat * tpq)), 0, { 0xB0, 1, 0 } });  // a CC marks the length
 	std::stable_sort(evs.begin(), evs.end(), [](const Ev &a, const Ev &b) { return a.tick != b.tick ? a.tick < b.tick : a.order < b.order; });
 	Bytes trk;

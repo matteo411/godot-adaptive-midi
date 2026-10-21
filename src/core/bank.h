@@ -10,6 +10,11 @@ struct tsf;
 
 namespace amidi {
 
+// Renders every voice of `f` into its MIDI channel's buffer (mixing): channel c's
+// `frames` interleaved stereo frames start at bufs + c * stride. Returns a bit per
+// channel that had a voice.
+uint16_t render_channels(tsf *f, float *bufs, int stride, int frames);
+
 class Bank {
 public:
 	static std::shared_ptr<Bank> load(const uint8_t *data, size_t size, std::string *error);

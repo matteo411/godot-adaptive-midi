@@ -5,6 +5,7 @@
 #pragma once
 #include "bank.h"
 #include "command_queue.h"
+#include "fx.h"
 #include "song.h"
 
 #include <atomic>
@@ -21,7 +22,7 @@ public:
 	static constexpr int MAX_LAYERS = 8;
 	static constexpr int MAX_STINGS = 16;
 	static constexpr int MAX_VOICES = 64;
-	static constexpr int BLOCK = 64;  // frames per control step (ramps advance per block)
+	static constexpr int BLOCK = Effects::MAX_FRAMES;  // frames per control step (ramps advance per block)
 
 	// `stings` are the songs play_sting() can start (by index), fixed for the engine's life.
 	Engine(std::shared_ptr<Bank> bank, std::shared_ptr<const Song> song,
@@ -71,6 +72,7 @@ private:
 		int transpose = 0;
 		bool playing = false;
 		uint8_t volume[16], expression[16];
+		ChannelFx fx[16];
 	};
 
 	void apply(const Command &c);
@@ -80,7 +82,10 @@ private:
 	void update_channel_gains(Track &t, const float *layer_db, float duck_db);
 	// Advances `t` by `frames`, mixing its synth into `out`. Returns false once a
 	// non-looping track (a sting) has ended.
-	bool advance(Track &t, float *out, int frames, double beats_per_frame, bool loops);
+	// With `effects`, the music's voices go to its channel buffers (from frame `offset`)
+	// instead of `out`, and `mask` collects the channels that sounded.
+	bool advance(Track &t, float *out, int frames, double beats_per_frame, bool loops,
+			Effects *effects = nullptr, int offset = 0, uint16_t *mask = nullptr);
 	double next_boundary(const Track &t, Quantize q) const;
 
 	std::shared_ptr<Bank> bank_;
@@ -89,6 +94,7 @@ private:
 	CommandQueue<Command, 256> commands_;
 
 	Track music_, sting_;
+	std::unique_ptr<Effects> effects_;
 	Ramp layer_db_[MAX_LAYERS];
 	uint8_t channel_layer_[16];  // the layer a channel is in, or 0xFF
 	Ramp tempo_, duck_;

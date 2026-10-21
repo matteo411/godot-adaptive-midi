@@ -1,6 +1,8 @@
 // A song: a Standard MIDI File flattened to beat-timed events, plus the sections and
 // layers the game gives it. Immutable once a playback holds it.
 #pragma once
+#include "fx.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -36,6 +38,7 @@ struct Song {
 	int beats_per_bar = 4;      // from the first time signature
 	std::vector<Section> sections;
 	std::vector<Layer> layers;
+	FxSettings fx;
 
 	// Parses a format 0 or 1 SMF. Later tempo changes are ignored: a song has one tempo.
 	bool load_smf(const uint8_t *data, size_t size, std::string *error);
