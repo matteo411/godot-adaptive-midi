@@ -73,6 +73,7 @@ private:
 		bool playing = false;
 		uint8_t volume[16], expression[16];
 		ChannelFx fx[16];
+		bool drums[16];  // a drum kit: channel 9, or bank select 127 (never transposed)
 	};
 
 	void apply(const Command &c);

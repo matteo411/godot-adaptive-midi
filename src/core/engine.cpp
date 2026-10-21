@@ -154,6 +154,7 @@ void Engine::chase(Track &t, double beat) {
 	std::memset(t.expression, 127, sizeof(t.expression));
 	for (int ch = 0; ch < 16; ch++) {
 		t.fx[ch] = ChannelFx();
+		t.drums[ch] = ch == 9;
 		tsf_channel_set_pitchwheel(t.synth, ch, 8192);
 		if (ch != 9) tsf_channel_set_presetnumber(t.synth, ch, 0, 0);
 	}
@@ -169,19 +170,24 @@ void Engine::send(Track &t, const Event &e) {
 	switch (e.type) {
 		case NOTE_ON:
 		case NOTE_OFF: {
-			const int key = ch == 9 ? e.a : std::clamp(int(e.a) + t.transpose, 0, 127);
+			const int key = t.drums[ch] ? e.a : std::clamp(int(e.a) + t.transpose, 0, 127);
 			if (e.type == NOTE_ON) tsf_channel_note_on(t.synth, ch, key, e.b / 127.0f);
 			else tsf_channel_note_off(t.synth, ch, key);
 			break;
 		}
 		case CONTROL:
 			if (t.fx[ch].set(e.a, e.b)) break;
+			if (e.a == 0) {  // bank select: 127 makes the channel a drum kit (the XG convention)
+				t.drums[ch] = ch == 9 || e.b == 127;
+				break;
+			}
 			if (e.a == 7) t.volume[ch] = e.b;
 			else if (e.a == 11) t.expression[ch] = e.b;
 			else tsf_channel_midi_control(t.synth, ch, e.a, e.b);
 			break;
 		case PROGRAM:
-			tsf_channel_set_presetnumber(t.synth, ch, e.a, ch == 9);
+			if (t.drums[ch]) tsf_channel_set_bank_preset(t.synth, ch, 128, e.a);
+			else tsf_channel_set_presetnumber(t.synth, ch, e.a, 0);
 			break;
 		case PITCH_BEND:
 			tsf_channel_set_pitchwheel(t.synth, ch, e.a | e.b << 7);

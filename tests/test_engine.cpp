@@ -247,3 +247,18 @@ TEST_CASE("the pump dips the level just after each beat and lets it back") {
 	const double back = rms_db(x, beat + 17000, beat + 21000);     // 0.77-0.95 beats after
 	CHECK(back - dip > 9.0);
 }
+
+TEST_CASE("bank select 127 makes any channel a drum kit, which a sting never transposes") {
+	auto music = song({ { 0.0, 16.0, 0, 57, 1 } }, 120.0, 16.0);
+	auto s = std::make_shared<Song>();
+	auto d = fixtures::smf({ { 0.0, 2.0, 2, 69, 110 } }, 120.0, -1.0, 480, { { 0.0, 2, 0, 127 } });
+	REQUIRE(s->load_smf(d.data(), d.size(), nullptr));
+	// the program change after the bank select: added by hand, as the fixture writes none
+	s->events.insert(s->events.begin() + 1, Event{ 0.0, PROGRAM, 2, 0, 0 });
+	Engine e(bank(), music, { s });
+	e.start();
+	render(e, 0.1);
+	e.play_sting(0, 12, Quantize::NOW, 0.0f);
+	auto x = render(e, 0.5);
+	CHECK(frequency(x, 4096, 20000) == doctest::Approx(440.0).epsilon(0.02));  // not 880
+}
