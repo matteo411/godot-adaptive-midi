@@ -80,7 +80,7 @@ private:
 	void begin(Track &t, int section);
 	void chase(Track &t, double beat);
 	void send(Track &t, const Event &e);
-	void update_channel_gains(Track &t, const float *layer_db, float duck_db);
+	void update_channel_gains(Track &t, const float *layer_gain, float duck_db);
 	// Advances `t` by `frames`, mixing its synth into `out`. Returns false once a
 	// non-looping track (a sting) has ended.
 	// With `effects`, the music's voices go to its channel buffers (from frame `offset`)
@@ -96,7 +96,7 @@ private:
 
 	Track music_, sting_;
 	std::unique_ptr<Effects> effects_;
-	Ramp layer_db_[MAX_LAYERS];
+	Ramp layer_gain_[MAX_LAYERS];
 	uint8_t channel_layer_[16];  // the layer a channel is in, or 0xFF
 	Ramp tempo_, duck_;
 	float sting_duck_db_ = 0.0f;

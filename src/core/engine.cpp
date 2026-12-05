@@ -13,6 +13,10 @@ namespace {
 constexpr double EPS = 1e-9;
 constexpr float SILENT_DB = -60.0f;  // a layer at or under this is off
 
+float db_to_gain(float db) {
+	return db <= SILENT_DB ? 0.0f : std::pow(10.0f, db / 20.0f);
+}
+
 tsf *make_synth(tsf *master) {
 	tsf *f = tsf_copy(master);
 	tsf_set_output(f, TSF_STEREO_INTERLEAVED, Engine::SAMPLE_RATE, 0.0f);
@@ -54,6 +58,7 @@ Engine::Engine(std::shared_ptr<Bank> bank, std::shared_ptr<const Song> song,
 	for (size_t l = 0; l < song_->layers.size() && l < MAX_LAYERS; l++)
 		for (int ch = 0; ch < 16; ch++)
 			if (song_->layers[l].channels & (1u << ch) && channel_layer_[ch] == 0xFF) channel_layer_[ch] = uint8_t(l);
+	for (int l = 0; l < MAX_LAYERS; l++) layer_gain_[l].value = layer_gain_[l].target = 1.0f;
 	tempo_.value = tempo_.target = 1.0f;
 	bpm_out_.store(float(song_->bpm));
 }
@@ -99,7 +104,7 @@ void Engine::apply(const Command &c) {
 			started_ = true;
 			break;
 		case LAYER_GAIN:
-			layer_db_[c.i].set(c.f, c.g);
+			layer_gain_[c.i].set(db_to_gain(c.f), c.g);
 			break;
 		case TEMPO:
 			tempo_.set(c.f, c.g);
@@ -195,13 +200,13 @@ void Engine::send(Track &t, const Event &e) {
 	}
 }
 
-void Engine::update_channel_gains(Track &t, const float *layer_db, float duck_db) {
+void Engine::update_channel_gains(Track &t, const float *layer_gain, float duck_db) {
+	const float duck = std::pow(10.0f, duck_db / 20.0f);
 	for (int ch = 0; ch < 16; ch++) {
 		// TinySoundFont's own MIDI volume curve: (volume x expression) cubed
 		const float midi = std::pow(t.volume[ch] / 127.0f * (t.expression[ch] / 127.0f), 3.0f);
-		const float ldb = layer_db && channel_layer_[ch] != 0xFF ? layer_db[channel_layer_[ch]] : 0.0f;
-		const float gain = ldb <= SILENT_DB ? 0.0f : midi * std::pow(10.0f, (ldb + duck_db) / 20.0f);
-		tsf_channel_set_volume(t.synth, ch, gain);
+		const float lgain = layer_gain && channel_layer_[ch] != 0xFF ? layer_gain[channel_layer_[ch]] : 1.0f;
+		tsf_channel_set_volume(t.synth, ch, midi * lgain * duck);
 	}
 }
 
@@ -261,18 +266,18 @@ void Engine::render(float *out, int frames) {
 	Command c;
 	while (commands_.pop(c)) apply(c);
 	std::memset(out, 0, sizeof(float) * 2 * size_t(frames));
-	float layer_db[MAX_LAYERS];
+	float layer_gain[MAX_LAYERS];
 	for (int pos = 0; pos < frames;) {
 		const int n = std::min(BLOCK, frames - pos);
 		tempo_.advance();
 		duck_.advance();
 		for (int l = 0; l < MAX_LAYERS; l++) {
-			layer_db_[l].advance();
-			layer_db[l] = layer_db_[l].value;
+			layer_gain_[l].advance();
+			layer_gain[l] = layer_gain_[l].value;
 		}
 		const double music_bpf = song_->bpm * tempo_.value / 60.0 / SAMPLE_RATE;
 		if (started_ && music_.playing) {
-			update_channel_gains(music_, layer_db, duck_.value);
+			update_channel_gains(music_, layer_gain, duck_.value);
 			effects_->clear();
 			uint16_t mask = 0;
 			const double beat = music_.beat;

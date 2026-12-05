@@ -124,7 +124,7 @@ TEST_CASE("a section queued mid-bar starts on the next bar line") {
 	CHECK(e.beat() == doctest::Approx(8.05).epsilon(0.01));
 }
 
-TEST_CASE("a layer at -60 dB is silent, and a new ramp continues from the current gain") {
+TEST_CASE("a layer at -60 dB is silent, fades linearly in gain, and a new ramp continues smoothly") {
 	auto s = song({ { 0.0, 16.0, 0, 69, 110 } }, 120.0, 16.0);
 	s->layers = { { "keys", 1 << 0 } };
 	{
@@ -134,17 +134,29 @@ TEST_CASE("a layer at -60 dB is silent, and a new ramp continues from the curren
 		auto x = render(e, 0.5);
 		CHECK(rms_db(x, 0, int(x.size())) < -120.0);
 	}
+	// Fading in from silence (-80 dB -> 0 dB) ramps amplitude linearly: halfway is -6 dB, not silent.
+	{
+		Engine e(bank(), s);
+		e.set_layer_gain(0, -80.0f, 0.0f);
+		e.start();
+		e.set_layer_gain(0, 0.0f, 1.0f);
+		auto half = render(e, 0.5);
+		auto full = render(e, 0.6);
+		const double mid_db = rms_db(half, int(half.size()) - 2048, int(half.size()));
+		const double end_db = rms_db(full, int(full.size()) - 4096, int(full.size()));
+		CHECK(end_db - mid_db == doctest::Approx(6.02).epsilon(0.15));
+	}
 	Engine e(bank(), s);
 	e.start();
 	auto a = render(e, 0.5);
-	e.set_layer_gain(0, -30.0f, 1.0f);
-	auto b = render(e, 0.5);  // half way: -15 dB
+	e.set_layer_gain(0, -60.0f, 1.0f);
+	auto b = render(e, 0.5);  // half way: 0.5 gain (-6 dB)
 	e.set_layer_gain(0, 0.0f, 1.0f);
 	auto c = render(e, 0.1);
 	const double before = rms_db(b, int(b.size()) - 2048, int(b.size()));
 	const double after = rms_db(c, 0, 2048);
-	CHECK(rms_db(a, 4096, 8192) - before == doctest::Approx(15.0).epsilon(0.1));
-	CHECK(std::fabs(after - before) < 1.0);  // no jump back to 0 dB or to -30
+	CHECK(rms_db(a, 4096, 8192) - before == doctest::Approx(6.02).epsilon(0.15));
+	CHECK(std::fabs(after - before) < 1.0);  // no jump back to 0 dB or to -60
 }
 
 TEST_CASE("a tempo change mid-note keeps its pitch") {
