@@ -3,6 +3,7 @@
 // ping-pong delay timed in beats, and a stereo chorus). Configure on the main thread;
 // process() on the audio thread, which never allocates.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
